@@ -1,265 +1,239 @@
-# Architecture Diagrams
+# Diagrams
 
-## System Data Flow
+Old Airport Munteha Building, 2nd Floor, Addis Ababa
+
+---
+
+These diagrams show how the different pieces of the system connect and talk to each other. I've included both Mermaid diagrams (which render automatically on GitHub) and a plain ASCII version at the end for environments that don't support Mermaid.
+
+---
+
+## 1. Overall system data flow
+
+This is the big picture — where feedback comes from, how it moves through the system, and where it ends up.
 
 ```mermaid
-graph TB
-    subgraph Frontend["Frontend (React + TypeScript)"]
-        UI["Dashboard UI<br/>(Form, List, Charts)"]
-        State["State Management<br/>(Hooks)"]
-        Filter["Filter Logic<br/>(Category, Source, Search)"]
+graph TD
+    U["👤 Customer"]
+
+    subgraph Sources["Where feedback comes from"]
+        S1["📧 Email"]
+        S2["💬 Chat"]
+        S3["📋 Survey"]
+        S4["📞 Phone"]
+        S5["🌐 Social Media"]
     end
-    
-    subgraph Backend["Backend (FastAPI + Python)"]
-        API["REST API<br/>(CRUD Endpoints)"]
-        Validation["Validation Layer<br/>(Pydantic)"]
-        NLP["NLP Categorizer<br/>(TextBlob)"]
-        Logic["Business Logic<br/>(Statistics, Filtering)"]
+
+    subgraph Frontend["React Dashboard  —  localhost:5173"]
+        F2["Feedback submission form"]
+        F3["Filter & search controls"]
+        F4["Charts and stats cards"]
     end
-    
-    subgraph Database["Data Layer"]
-        DB["SQLite/PostgreSQL<br/>(Feedback Table)"]
+
+    subgraph Backend["FastAPI  —  localhost:8000"]
+        VAL["Pydantic validates the request"]
+        NLP["NLP engine reads the message\nand picks a category"]
+        B1["POST /feedbacks"]
+        B2["GET /feedbacks"]
+        B3["GET /stats"]
+        B4["DELETE /feedbacks/{id}"]
+        B5["POST /feedbacks/{id}/categorize"]
     end
-    
-    User["👤 User"] -->|Input Feedback| UI
-    UI -->|HTTP Request| API
-    API -->|Validate| Validation
-    Validation -->|Categorize| NLP
-    NLP -->|Store| Logic
-    Logic -->|INSERT/SELECT| DB
-    DB -->|Return Data| Logic
-    Logic -->|JSON Response| API
-    API -->|Display| UI
-    UI -->|Render| State
-    State -->|Filter/Update| Filter
-    Filter -->|GET Request| API
+
+    subgraph DB["Database  —  SQLite or PostgreSQL"]
+        T["feedbacks table"]
+    end
+
+    U --> S1 & S2 & S3 & S4 & S5
+    S1 & S2 & S3 & S4 & S5 --> F2
+
+    F2 -->|"submits"| B1
+    F3 -->|"filters"| B2
+    F4 -->|"loads charts"| B3
+
+    B1 --> VAL
+    VAL -->|"no category given"| NLP
+    NLP -->|"returns category"| B1
+    VAL -->|"category already provided"| B1
+
+    B1 -->|"INSERT"| T
+    B2 -->|"SELECT + filter"| T
+    B3 -->|"GROUP BY category/source"| T
+    B4 -->|"DELETE"| T
+    B5 --> NLP
+
+    T -->|"rows"| B2
+    T -->|"counts"| B3
+    B1 -->|"201 + saved record"| F2
+    B2 -->|"feedback list"| F3
+    B3 -->|"stats JSON"| F4
 ```
 
-## Feedback Creation Flow
+---
+
+## 2. What happens when someone submits a feedback
+
+This walks through the exact sequence of events from the moment a user clicks Submit to the moment the new row appears in the table.
 
 ```mermaid
 sequenceDiagram
-    participant User
+    actor User
     participant Frontend
-    participant Backend
-    participant NLP
-    participant Database
-    
-    User->>Frontend: Submit feedback form
-    Frontend->>Backend: POST /feedbacks {message, category: null}
-    
-    Backend->>Backend: Validate input (Pydantic)
-    
-    alt Category not provided
-        Backend->>NLP: analyze_message()
-        NLP->>NLP: Keyword matching
-        NLP->>NLP: Sentiment analysis
-        NLP-->>Backend: Suggested category
+    participant FastAPI
+    participant NLP as NLP Categorizer
+    participant DB as Database
+
+    User->>Frontend: Fills in the form and clicks Submit
+    Frontend->>FastAPI: POST /feedbacks  {category: null}
+
+    FastAPI->>FastAPI: Pydantic checks the request
+    Note over FastAPI: Makes sure source is valid, message isn't empty,<br/>name isn't too long, etc.
+
+    alt No category was provided
+        FastAPI->>NLP: categorize("The app keeps crashing...")
+        NLP->>NLP: Count keyword matches per category
+        NLP->>NLP: Check overall sentiment with TextBlob
+        NLP->>NLP: Boost scores based on tone
+        NLP-->>FastAPI: "Bug"
+    else Category was already provided
+        Note over FastAPI: Skip NLP, use what was given
     end
-    
-    Backend->>Database: INSERT feedback record
-    Database-->>Backend: Success + ID
-    
-    Backend-->>Frontend: 201 Created {feedback data}
-    Frontend->>Frontend: Update state
-    Frontend->>User: Show in list + notification
+
+    FastAPI->>DB: INSERT INTO feedbacks (...)
+    DB-->>FastAPI: Saved — here's the UUID
+
+    FastAPI-->>Frontend: 201 Created  {id, category: "Bug", ...}
+    Frontend->>Frontend: Adds new row to the table, refreshes charts
+    Frontend-->>User: Sees the new entry appear instantly
 ```
 
-## Categorization Algorithm
+---
+
+## 3. How the NLP categorizer makes its decision
+
+The categorizer doesn't use a trained ML model — it's a scoring system. Here's exactly how it works.
 
 ```mermaid
 flowchart TD
-    A["Input Message"] -->|Tokenize| B["Convert to Lowercase"]
-    B -->|Score| C["Count Bug Keywords"]
-    B -->|Score| D["Count Feature Keywords"]
-    B -->|Score| E["Count Complaint Keywords"]
-    B -->|Score| F["Count Praise Keywords"]
-    
-    B -->|Analyze| G["TextBlob Sentiment"]
-    G -->|Polarity > 0.5| H["Boost Praise Score"]
-    G -->|Polarity < -0.5| I["Boost Complaint Score"]
-    
-    C -->|Get Max| J["Compare Scores"]
-    D -->|Get Max| J
-    E -->|Get Max| J
-    F -->|Get Max| J
-    H -->|Get Max| J
-    I -->|Get Max| J
-    
-    J -->|Return| K["Bug | Feature | Complaint | Praise"]
+    A["Incoming message text"] --> B["Lowercase everything"]
+
+    B --> C["Count Bug keyword matches\ncrash, error, broken, glitch, freeze..."]
+    B --> D["Count Feature Request matches\nfeature, add, implement, would like..."]
+    B --> E["Count Complaint matches\nangry, terrible, slow, disappointed..."]
+    B --> F["Count Praise matches\nlove, great, amazing, thank, perfect..."]
+    B --> G["Run TextBlob sentiment\nreturns a score from −1.0 to +1.0"]
+
+    G -->|"score above 0.5\n(clearly positive)"| H["Praise score gets +2"]
+    G -->|"score below −0.5\n(clearly negative)"| I["Complaint score gets +2"]
+    G -->|"score between −0.5 and 0.5\n(neutral or mixed)"| J["No change"]
+
+    C & D & E & F & H & I & J --> K["Compare all four scores"]
+
+    K -->|"everything is zero\n(message was too vague)"| L["Default to Complaint"]
+    K -->|"one category scored highest"| M["Return that category"]
 ```
 
-## Database Schema Relationship
+---
+
+## 4. The database schema
+
+There's only one table. Keeping it simple means no joins, fast queries, and nothing to overthink.
 
 ```mermaid
 erDiagram
-    FEEDBACKS ||--|| STATISTICS : generates
-    FEEDBACKS ||--|| SOURCES : grouped-by
-    
     FEEDBACKS {
-        string id PK "UUID Primary Key"
-        string customer_name "Not Null"
-        string source "Not Null (email, chat...)"
-        string message "Not Null, Searchable"
-        string category "Not Null (Bug, Feature...)"
-        datetime created_at "Indexed"
-    }
-    
-    STATISTICS {
-        string category "Unique"
-        int total_count
-        float percentage
-    }
-    
-    SOURCES {
-        string name "Unique"
-        int count
+        string   id           PK  "UUID v4 — auto-generated"
+        string   customer_name    "required, max 100 characters"
+        string   source           "email | chat | survey | phone | social"
+        string   message          "the actual feedback text, max 5000 chars"
+        string   category         "Bug | Feature Request | Complaint | Praise"
+        datetime created_at       "set automatically in UTC"
     }
 ```
 
-## Component Hierarchy (Frontend)
+---
 
-```mermaid
-graph TD
-    App["App (Root)"]
-    
-    App -->|Renders| Header["Header<br/>(Title, Description)"]
-    App -->|Renders| Stats["StatsContainer<br/>(Cards)"]
-    App -->|Renders| Chart["ChartContainer<br/>(Pie Chart)"]
-    App -->|Renders| Filters["FiltersSection"]
-    App -->|Renders| List["FeedbackList"]
-    
-    Stats -->|Maps| StatCard["StatCard<br/>(Reusable)"]
-    
-    Filters -->|Contains| SearchInput["Search Input"]
-    Filters -->|Contains| CategoryFilter["Category Filter"]
-    Filters -->|Contains| SourceFilter["Source Filter"]
-    Filters -->|Contains| FeedbackForm["Feedback Form"]
-    
-    List -->|Maps| FeedbackItem["FeedbackItem<br/>(Reusable)"]
-    
-    FeedbackForm -->|Handles| Submit["Form Submission"]
-    Submit -->|Calls| API["POST /feedbacks"]
-```
-
-## API Endpoint Structure
+## 5. All the API endpoints at a glance
 
 ```mermaid
 graph LR
-    subgraph "CRUD Operations"
-        POST[/"POST /feedbacks"/]
-        GET_ALL[/"GET /feedbacks"/]
-        GET_ONE[/"GET /feedbacks/{id}"/]
-        DELETE[/"DELETE /feedbacks/{id}"/]
+    subgraph core["Core feedback operations"]
+        E1["POST /feedbacks\nSave new feedback, auto-categorize if needed"]
+        E2["GET /feedbacks\nList with optional filters and pagination"]
+        E3["GET /feedbacks/{id}\nFetch one specific entry"]
+        E4["DELETE /feedbacks/{id}\nRemove an entry — returns 204"]
     end
-    
-    subgraph "Analytics"
-        STATS[/"GET /stats"/]
-        RECATEGORIZE[/"POST /feedbacks/{id}/categorize"/]
+
+    subgraph analytics["Analytics and NLP"]
+        E5["GET /stats\nCategory and source breakdowns for the charts"]
+        E6["POST /feedbacks/{id}/categorize\nRe-run NLP on an existing entry"]
     end
-    
-    subgraph "System"
-        HEALTH[/"GET /"/]
-        DOCS[/"GET /docs"/]
+
+    subgraph system["System"]
+        E7["GET /\nHealth check"]
+        E8["GET /docs\nInteractive Swagger UI — test everything here"]
     end
-    
-    HEALTH -.-> DOCS
 ```
 
-## Deployment Architecture (Production)
+---
 
-```mermaid
-graph TB
-    subgraph "Client"
-        WEB["Web Browser"]
-        MOBILE["Mobile App"]
-    end
-    
-    subgraph "CDN/Frontend"
-        STATIC["Static Assets<br/>(Vercel/Netlify)"]
-    end
-    
-    subgraph "API Gateway"
-        LB["Load Balancer<br/>(NGINX/HAProxy)"]
-    end
-    
-    subgraph "Application Tier"
-        API1["FastAPI<br/>Instance 1"]
-        API2["FastAPI<br/>Instance 2"]
-        API3["FastAPI<br/>Instance 3"]
-    end
-    
-    subgraph "Cache"
-        REDIS["Redis<br/>(Stats Cache)"]
-    end
-    
-    subgraph "Database"
-        MASTER["PostgreSQL<br/>Master"]
-        REPLICA["PostgreSQL<br/>Replica"]
-    end
-    
-    subgraph "Monitoring"
-        LOGS["ELK Stack"]
-        METRICS["Prometheus"]
-    end
-    
-    WEB -->|HTTPS| STATIC
-    WEB -->|HTTPS| LB
-    MOBILE -->|HTTPS| LB
-    
-    LB -->|Round Robin| API1
-    LB -->|Round Robin| API2
-    LB -->|Round Robin| API3
-    
-    API1 -->|Read/Write| MASTER
-    API2 -->|Read/Write| MASTER
-    API3 -->|Read/Write| MASTER
-    
-    API1 -->|Read| REPLICA
-    API2 -->|Read| REPLICA
-    API3 -->|Read| REPLICA
-    
-    API1 -->|Cache| REDIS
-    API2 -->|Cache| REDIS
-    API3 -->|Cache| REDIS
-    
-    MASTER -->|Replicate| REPLICA
-    
-    API1 -->|Send| LOGS
-    API2 -->|Send| LOGS
-    API3 -->|Send| LOGS
-    
-    METRICS -.->|Scrape| API1
-    METRICS -.->|Scrape| API2
-    METRICS -.->|Scrape| API3
-```
+## 6. How the frontend state flows
 
-## State Management Flow (Frontend)
+Everything lives in one component. Here's how user actions trigger data refreshes.
 
 ```mermaid
 graph TD
-    A["Initial State<br/>(empty feedbacks)"] -->|useEffect| B["Fetch Feedbacks"]
-    B -->|setState| C["Feedbacks in State"]
-    C -->|Render| D["Display List"]
-    
-    E["User Input<br/>(Filter/Search)"] -->|onChange| F["Update Filter State"]
-    F -->|Dependency[] trigger| G["Fetch Filtered Feedbacks"]
-    G -->|setState| C
-    
-    H["User Submit<br/>(New Feedback)"] -->|onClick| I["POST /feedbacks"]
-    I -->|Success| J["Clear Form State"]
-    J -->|Fetch Updated| B
+    App["App.tsx — holds all state"]
+
+    App -->|"stats"| Cards["Stats cards\n(total, per category, per source)"]
+    App -->|"stats"| Chart["Bar chart + stacked strip"]
+    App -->|"showForm"| Form["Feedback form\n→ POST /feedbacks on submit"]
+    App -->|"filter states"| Filters["Category / source dropdowns\n+ search box with 300ms debounce"]
+    App -->|"feedbacks"| Table["Feedback table\n(🔄 re-categorize, 🗑️ delete per row)"]
+
+    Form -->|"on success"| R1["fetchFeedbacks()"]
+    Form -->|"on success"| R2["fetchStats()"]
+    Filters -->|"dropdown change — immediate"| R1
+    Filters -->|"search text — debounced"| R1
+    Table -->|"delete or re-categorize"| R1
+    Table -->|"delete or re-categorize"| R2
 ```
 
+---
 
+## 7. Plain text data flow — works everywhere
 
-This documentation includes:
--  System architecture diagram
--  Feedback creation sequence
--  NLP categorization algorithm
--  Database schema relationships
--  Frontend component hierarchy
--  API structure
--  Production deployment architecture
--  State management flow
+For anyone reading this in an environment that doesn't render Mermaid.
 
+```
+Customer types feedback into the form
+        │
+        │  POST /feedbacks
+        │  { customer_name, source, message, category: null }
+        ▼
+FastAPI receives the request
+        │
+        ├── Pydantic checks: is source valid? is message too long? etc.
+        │
+        ├── Was a category provided?
+        │       YES ──→ use it, skip NLP
+        │       NO  ──→ run NLP categorizer
+        │                   │
+        │                   ├── score keywords for each category
+        │                   │     Bug: 1  Feature: 0  Complaint: 0  Praise: 0
+        │                   │
+        │                   ├── check sentiment with TextBlob
+        │                   │     polarity: -0.3  →  no boost applied
+        │                   │
+        │                   └── winner: "Bug"
+        │
+        ├── INSERT INTO feedbacks (uuid, name, source, message, "Bug", utc_now)
+        │
+        └── return 201 { id, customer_name, source, message, category: "Bug", created_at }
+                │
+                ▼
+        React frontend receives the response
+                │
+                ├── adds new row to the feedback table
+                └── calls GET /stats to refresh the charts
+```

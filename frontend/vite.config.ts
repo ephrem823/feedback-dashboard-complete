@@ -5,5 +5,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-  }
+    proxy: {
+      '/feedbacks': 'http://localhost:8000',
+      '/stats': 'http://localhost:8000',
+    },
+  },
 });

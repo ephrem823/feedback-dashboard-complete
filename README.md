@@ -1,269 +1,210 @@
 # Customer Feedback Intelligence Dashboard
 
-A full-stack application for unified customer feedback management with automatic NLP-based categorization, analytics, and real-time monitoring.
-
-##  Table of Contents
-
-- [Features](#features)
-- [Technology Stack](#technology-stack)
-- [Architecture](#architecture)
-- [Setup Instructions](#setup-instructions)
-- [API Documentation](#api-documentation)
-- [NLP Categorization Logic](#nlp-categorization-logic)
-- [Design Decisions](#design-decisions)
-
-
-
-##  Features
-
-### Backend
-- **Feedback Submission**: Secure validation and storage of customer feedback
-- **Automatic NLP Categorization**: TextBlob-based sentiment analysis + keyword matching
-- **RESTful API**: Full CRUD operations with filtering and search
-- **Statistics Endpoint**: Aggregated metrics for dashboard visualization
-- **Category Re-analysis**: Ability to re-categorize feedback using updated NLP models
-
-### Frontend
-- **Interactive Dashboard**: Real-time feedback list and analytics
-- **Visual Analytics**: Pie chart showing category distribution
-- **Advanced Filtering**: Filter by category, source, and search text
-- **Responsive Design**: Mobile-friendly interface
-- **Quick Add Form**: Easy feedback submission without page navigation
-- **Statistics Cards**: Overview of feedback counts and percentages
+Built by: [Your Name]
+Old Airport Munteha Building, 2nd Floor, Addis Ababa
 
 ---
 
-## Technology Stack
+I built this because managing customer feedback across email, chat, surveys, phone calls, and social media is genuinely painful. Messages pile up, nobody agrees on what counts as a bug versus a complaint, and important patterns get buried. This project solves that by pulling everything into one place and letting a small NLP engine do the sorting automatically.
 
-### Backend
-- **Framework**: FastAPI (Python 3.9+)
-- **Database**: SQLite/PostgreSQL with SQLAlchemy ORM
-- **NLP**: TextBlob for sentiment analysis
-- **Validation**: Pydantic for request/response validation
-- **Server**: Uvicorn ASGI server
-
-### Frontend
-- **Framework**: React 18 with TypeScript
-- **Build Tool**: Vite
-- **Styling**: CSS3 with CSS Variables
-- **HTTP Client**: Fetch API
-
-### Shared
-- **Containerization**: Docker (optional)
-- **API Documentation**: OpenAPI/Swagger
+When someone submits feedback, the system reads the message, figures out whether it's a Bug, Feature Request, Complaint, or Praise, and stores it with that label — no manual tagging needed. The dashboard then shows you the breakdown visually so you can actually see what your customers are saying at a glance.
 
 ---
 
-##  Architecture
-
-### Data Flow Diagram
+## What's inside
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                     React Frontend                          │
-│  (Dashboard, Forms, Analytics, Filters)                     │
-└────────────────┬────────────────────────────────────────────┘
-                 │ HTTP/REST
-                 ▼
-┌─────────────────────────────────────────────────────────────┐
-│                    FastAPI Backend                          │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │ API Endpoints:                                       │  │
-│  │ • POST /feedbacks (Create with auto-categorization) │  │
-│  │ • GET /feedbacks (List with filters)                │  │
-│  │ • GET /stats (Aggregated statistics)                │  │
-│  │ • DELETE /feedbacks/{id}                            │  │
-│  │ • POST /feedbacks/{id}/categorize (Re-analyze)      │  │
-│  └──────────────────────────────────────────────────────┘  │
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │ NLP Categorizer (TextBlob)                           │  │
-│  │ • Keyword matching for Bug, Feature, Complaint      │  │
-│  │ • Sentiment analysis for Praise/Complaint detection │  │
-│  │ • Scoring system with confidence                    │  │
-│  └──────────────────────────────────────────────────────┘  │
-└────────────────┬────────────────────────────────────────────┘
-                 │
-                 ▼
-┌─────────────────────────────────────────────────────────────┐
-│            SQLite/PostgreSQL Database                       │
-│  Table: feedbacks                                           │
-│  • id (UUID)                                                │
-│  • customer_name (String)                                   │
-│  • source (String: email, chat, survey, phone, social)     │
-│  • message (String)                                         │
-│  • category (String: Bug, Feature, Complaint, Praise)      │
-│  • created_at (DateTime)                                    │
-└─────────────────────────────────────────────────────────────┘
+feedback-dashboard/
+├── backend/
+│   ├── main.py              — all the API endpoints live here
+│   ├── database.py          — database models and connection setup
+│   ├── schemas.py           — request/response shapes (Pydantic)
+│   ├── nlp_categorizer.py   — the NLP logic that reads and labels messages
+│   ├── requirements.txt     — Python packages needed
+│   └── feedback.db          — SQLite file, created automatically on first run
+├── frontend/
+│   ├── App.tsx              — the whole React app in one component
+│   ├── App.css              — all the styling
+│   ├── main.tsx             — React entry point
+│   ├── index.html           — HTML shell
+│   ├── vite.config.ts       — Vite config with dev proxy
+│   ├── .env                 — where you set the API URL
+│   └── package.json
+├── README.md                — you're reading it
+├── DESIGN.md                — why I made the choices I made
+└── DIAGRAMS.md              — data flow and architecture diagrams
 ```
-
-### Component Architecture
-
-**Backend Components:**
-1. **main.py**: FastAPI application with endpoint definitions
-2. **database.py**: SQLAlchemy models and database configuration
-3. **schemas.py**: Pydantic models for validation
-4. **nlp_categorizer.py**: NLP logic for feedback categorization
-
-**Frontend Components:**
-1. **App.tsx**: Main React component with state management
-2. **App.css**: Styling and responsive design
 
 ---
 
-##  Setup Instructions
+## Tech choices at a glance
 
-### Prerequisites
-- Python 3.9+ (for backend)
-- Node.js 16+ (for frontend)
-- pip and npm/yarn
-
-### Backend Setup
-
-1. **Create virtual environment**:
-   ```bash
-   cd backend
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
-
-2. **Install dependencies**:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. **Initialize database** (optional, auto-created on first run):
-   ```bash
-   python -c "from database import Base, engine; Base.metadata.create_all(bind=engine)"
-   ```
-
-4. **Run the server**:
-   ```bash
-   python main.py
-   ```
-   OR
-   ```bash
-   uvicorn main:app --reload --host 0.0.0.0 --port 8000
-   ```
-
-5. **Verify backend**:
-   - API Documentation: http://localhost:8000/docs
-   - ReDoc: http://localhost:8000/redoc
-
-### Frontend Setup
-
-1. **Install dependencies**:
-   ```bash
-   cd ../frontend
-   npm install
-   ```
-
-2. **Configure API URL** (if needed):
-   - Edit `App.tsx` and update `API_URL` constant
-
-3. **Run development server**:
-   ```bash
-   npm run dev
-   ```
-
-4. **Access application**:
-   - Development: http://localhost:5173
-   - Build for production: `npm run build`
+| What | How |
+|------|-----|
+| Backend | FastAPI (Python 3.9+) |
+| Database | SQLite for dev, PostgreSQL for production |
+| ORM | SQLAlchemy 2.0 |
+| Input validation | Pydantic v2 |
+| NLP | TextBlob + NLTK |
+| API server | Uvicorn |
+| Frontend | React 18 + TypeScript |
+| Build tool | Vite |
+| Styling | Plain CSS with variables |
 
 ---
 
-##  API Documentation
+## Running it locally
 
-### Base URL
+You'll need Python 3.9+ and Node.js 16+ installed. That's it.
+
+### Start the backend
+
+```bash
+cd feedback-dashboard/backend
+
+# Set up a virtual environment so packages don't pollute your system
+python3 -m venv venv
+source venv/bin/activate        # on Windows: venv\Scripts\activate
+
+# Install everything
+pip install -r requirements.txt
+
+# Download the NLTK language data TextBlob needs (only have to do this once)
+python3 -c "import nltk; nltk.download('punkt'); nltk.download('averaged_perceptron_tagger')"
+
+# Start the server
+python3 main.py
 ```
-http://localhost:8000
+
+The backend starts at **http://localhost:8000**. You can poke around the auto-generated API docs at **http://localhost:8000/docs** — it's a full interactive Swagger UI where you can test every endpoint without writing any code.
+
+### Start the frontend
+
+Open a second terminal tab and run:
+
+```bash
+cd feedback-dashboard/frontend
+npm install
+npm run dev
 ```
 
-### Endpoints
+The dashboard opens at **http://localhost:5173**. Both servers need to be running at the same time.
 
-#### 1. Create Feedback
-```http
+### Try it out
+
+1. Hit **➕ Add Feedback** in the top left
+2. Type a customer name, pick a source (email, chat, etc.), and write a message
+3. Leave the category dropdown on **Auto-detect** — the NLP engine will figure it out
+4. Click **Submit Feedback**
+5. Watch the table and charts update immediately
+
+If you want to override the auto-detection, just pick a category manually before submitting.
+
+---
+
+## Environment variables
+
+The frontend reads the backend URL from `frontend/.env`:
+
+```
+VITE_API_URL=http://localhost:8000
+```
+
+The backend reads the database connection from the environment. If you don't set anything, it defaults to SQLite (a local file). For PostgreSQL:
+
+```bash
+export DATABASE_URL=postgresql://user:password@localhost/feedback_db
+python3 main.py
+```
+
+No code changes needed — SQLAlchemy handles the rest.
+
+### Building for production
+
+```bash
+cd frontend
+npm run build
+# Compiled output lands in frontend/dist/
+```
+
+---
+
+## API reference
+
+Everything lives under `http://localhost:8000`. The full interactive docs are at `/docs`.
+
+| Method | Path | What it does |
+|--------|------|--------------|
+| GET | `/` | Health check — just returns "operational" |
+| POST | `/feedbacks` | Submit a new feedback entry |
+| GET | `/feedbacks` | List feedbacks, with optional filters |
+| GET | `/feedbacks/{id}` | Fetch one specific feedback by ID |
+| DELETE | `/feedbacks/{id}` | Remove a feedback entry |
+| POST | `/feedbacks/{id}/categorize` | Re-run NLP on an existing entry |
+| GET | `/stats` | Get category and source breakdowns |
+
+### Submitting feedback
+
+```json
 POST /feedbacks
-Content-Type: application/json
 
 {
   "customer_name": "John Doe",
   "source": "email",
-  "message": "The app crashes on startup",
-  "category": null  // Optional; auto-detected if null
+  "message": "The app keeps crashing on startup after the latest update.",
+  "category": null
 }
 ```
 
-**Response (201)**:
+`source` has to be one of: `email`, `chat`, `survey`, `phone`, `social`
+
+`category` is optional. Pass `null` and the NLP engine picks it. If you pass a value, it must be one of: `Bug`, `Feature Request`, `Complaint`, `Praise`
+
+The response comes back like this:
+
 ```json
 {
   "id": "550e8400-e29b-41d4-a716-446655440000",
   "customer_name": "John Doe",
   "source": "email",
-  "message": "The app crashes on startup",
+  "message": "The app keeps crashing on startup after the latest update.",
   "category": "Bug",
   "created_at": "2026-06-19T10:00:00Z"
 }
 ```
 
+### Filtering the list
 
-#### 2. List Feedbacks
-```http
+```
 GET /feedbacks?category=Bug&source=email&search_text=crash&skip=0&limit=50
 ```
 
-**Query Parameters**:
-- `category` (string, optional): Filter by category
-- `source` (string, optional): Filter by source
-- `search_text` (string, optional): Search in message
-- `skip` (integer, default: 0): Pagination offset
-- `limit` (integer, default: 50, max: 100): Number of records
+All parameters are optional. Mix and match however you need.
 
-**Response (200)**:
-```json
-[
-  {
-    "id": "550e8400-e29b-41d4-a716-446655440000",
-    "customer_name": "John Doe",
-    "source": "email",
-    "message": "The app crashes on startup",
-    "category": "Bug",
-    "created_at": "2026-06-19T10:00:00Z"
-  }
-]
+| Parameter | What it does |
+|-----------|--------------|
+| `category` | Only return feedbacks with this category |
+| `source` | Only return feedbacks from this source |
+| `search_text` | Search inside the message text |
+| `skip` | How many records to skip (for pagination) |
+| `limit` | How many to return, max 100 |
+
+### Stats endpoint
+
 ```
-
-
-
-#### 3. Get Statistics
-```http
 GET /stats
 ```
 
-**Response (200)**:
+Returns something like:
+
 ```json
 {
   "total_feedbacks": 100,
   "category_stats": [
-    {
-      "category": "Bug",
-      "count": 25,
-      "percentage": 25.0
-    },
-    {
-      "category": "Feature Request",
-      "count": 30,
-      "percentage": 30.0
-    },
-    {
-      "category": "Complaint",
-      "count": 20,
-      "percentage": 20.0
-    },
-    {
-      "category": "Praise",
-      "count": 25,
-      "percentage": 25.0
-    }
+    { "category": "Bug", "count": 25, "percentage": 25.0 },
+    { "category": "Feature Request", "count": 30, "percentage": 30.0 },
+    { "category": "Complaint", "count": 20, "percentage": 20.0 },
+    { "category": "Praise", "count": 25, "percentage": 25.0 }
   ],
   "sources": {
     "email": 40,
@@ -274,215 +215,51 @@ GET /stats
 }
 ```
 
+---
 
+## Data model
 
-#### 4. Delete Feedback
-```http
-DELETE /feedbacks/{feedback_id}
-```
+Every feedback record looks like this:
 
-**Response (200)**:
 ```json
 {
-  "message": "Feedback deleted successfully"
+  "id": "uuid-v4-string",
+  "customer_name": "John Doe",
+  "source": "email",
+  "message": "The app keeps crashing on startup after the latest update.",
+  "category": "Bug",
+  "created_at": "2026-06-19T10:00:00Z"
 }
 ```
 
-
-#### 5. Re-categorize Feedback
-```http
-POST /feedbacks/{feedback_id}/categorize
-```
-
-**Response (200)**:
-```json
-{
-  "id": "550e8400-e29b-41d4-a716-446655440000",
-  "new_category": "Complaint",
-  "message": "Feedback recategorized successfully"
-}
-```
+| Field | Type | Notes |
+|-------|------|-------|
+| `id` | UUID string | Auto-generated, never repeats |
+| `customer_name` | string | 1 to 100 characters |
+| `source` | string | One of: email, chat, survey, phone, social |
+| `message` | string | The actual feedback text, up to 5000 characters |
+| `category` | string | Bug, Feature Request, Complaint, or Praise |
+| `created_at` | ISO datetime | Set automatically in UTC |
 
 ---
 
-##  NLP Categorization Logic
+## How the NLP categorization works
 
-### Algorithm Overview
+When you submit feedback without a category, the backend runs the message through a two-step process:
 
-The NLP categorizer uses a **hybrid approach** combining keyword matching and sentiment analysis:
+**Step 1 — Keyword matching.** The categorizer checks the message against four keyword lists, one per category. It counts how many matches it finds in each.
 
-```python
-def categorize(message: str) -> str:
-    1. Keyword Scoring
-       - Count occurrences of predefined keywords for each category
-       - Use regex word boundaries for accuracy
-       
-    2. Sentiment Analysis
-       - Calculate polarity using TextBlob (-1 to 1)
-       - Boost "Praise" score if polarity > 0.5
-       - Boost "Complaint" score if polarity < -0.5
-       
-    3. Category Selection
-       - Return category with highest combined score
-       - Fallback to keyword-only if sentiment is neutral
-```
+**Step 2 — Sentiment boost.** TextBlob reads the overall tone of the message and gives a polarity score between -1 (very negative) and +1 (very positive). If the score is strongly positive, it bumps up the Praise count. If it's strongly negative, it bumps up Complaint.
 
-### Category Keywords
+**Step 3 — Pick the winner.** Whichever category scored highest wins. If everything scores zero (the message is too vague or unusual), it defaults to Complaint.
 
-**Bug Category**:
-- crash, bug, error, broken, doesn't work, fail, not working, issue, problem, glitch, freeze, exception
+Some examples of how it plays out:
 
-**Feature Request Category**:
-- feature, add, implement, would like, suggest, request, it would be great, please add, need, could you, wish
+| Message | What the system assigns |
+|---------|------------------------|
+| "The app crashes on startup" | Bug |
+| "Please add dark mode support" | Feature Request |
+| "I'm very disappointed with the slow performance" | Complaint |
+| "I love this app, it's amazing!" | Praise |
 
-**Complaint Category**:
-- angry, disappointed, poor, terrible, awful, bad, frustrated, unhappy, complain, annoyed, slow, expensive
-
-**Praise Category**:
-- great, love, excellent, awesome, amazing, fantastic, wonderful, good, appreciate, thank, impressed, perfect
-
-### Example Categorizations
-
-```
-Input: "The app keeps crashing on startup after the latest update."
-→ Keyword Match: crash=1 (Bug) → Category: Bug ✓
-
-Input: "It would be great to add dark mode support."
-→ Keyword Match: would=1, add=1 (Feature Request) → Category: Feature Request ✓
-
-Input: "I'm very disappointed with the slow performance and terrible UI."
-→ Keyword Match: disappointed=1, slow=1, terrible=1 (Complaint)
-→ Sentiment: Polarity = -0.8 (boosts Complaint)
-→ Category: Complaint ✓
-
-Input: "I love this app! It's amazing and very responsive."
-→ Keyword Match: love=1, amazing=1 (Praise)
-→ Sentiment: Polarity = 0.85 (boosts Praise)
-→ Category: Praise ✓
-```
-
----
-
-##  Design Decisions
-
-### 1. **NLP Library Choice: TextBlob**
-**Why TextBlob over spaCy/NLTK?**
--  Lightweight and fast (minimal dependencies)
--  Built-in sentiment analysis (polarity score)
--  Simple API (no complex setup)
--  Sufficient for 4-category classification
--  Less accurate than spaCy for complex NLP
-
-**Trade-off**: Accuracy vs. simplicity and performance
-
-### 2. **Database: SQLite for Development, PostgreSQL for Production**
-**Why?**
--  SQLite: Zero setup, file-based, perfect for development
--  PostgreSQL: Better for concurrent access and scale
--  SQLAlchemy abstracts DB differences
-
-**Trade-off**: Simplicity for dev, robustness for production
-
-### 3. **Hybrid Categorization (Keywords + Sentiment)**
-**Why not just keywords?**
-- Keywords alone miss context (sarcasm, mixed feedback)
-- Sentiment analysis catches tone mismatches
-
-**Why not just sentiment?**
-- Sentiment alone can't distinguish Bug from Feature Request
-- Hybrid approach gives best accuracy
-
-### 4. **Frontend: React + TypeScript**
-**Why?**
--  Type safety prevents runtime errors
--  Component reusability
--  Good ecosystem and libraries
-
-**Trade-off**: Slightly more verbose code vs. robustness
-
-### 5. **UUID for Primary Key**
-**Why not auto-increment integer?**
--  Globally unique across systems
--  No collision in distributed scenarios
--  Better privacy (not sequential)
-
-### 6. **CORS Configuration**
--  Allows frontend to communicate with backend
--  Restricted to localhost for security
-
----
-
-##  Security Considerations
-
-1. **Input Validation**: Pydantic validates all inputs
-2. **SQL Injection**: SQLAlchemy ORM prevents SQL injection
-3. **XSS Protection**: React automatically escapes content
-4. **CORS**: Restricted to trusted origins
-5. **Rate Limiting**: Can be added with middleware if needed
-
----
-
-##  Deployment
-
-### Docker (Optional)
-```dockerfile
-# Dockerfile for backend
-FROM python:3.11-slim
-WORKDIR /app
-COPY requirements.txt .
-RUN pip install -r requirements.txt
-COPY . .
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
-```
-
-### Environment Variables
-```bash
-DATABASE_URL=postgresql://user:password@localhost/feedback_db
-FRONTEND_URL=https://yourdomain.com
-```
-
----
-
-##  Performance Metrics
-
-| Metric | Value |
-|--------|-------|
-| API Response Time | <100ms |
-| NLP Categorization | <50ms per feedback |
-| Database Query | <20ms (indexed) |
-| Frontend Load | <2s (Vite optimized) |
-
----
-
-##  Testing
-
-### Backend
-```bash
-# Install pytest
-pip install pytest
-
-# Run tests
-pytest tests/
-```
-
-### Frontend
-```bash
-# Install Vitest
-npm install --save-dev vitest
-
-# Run tests
-npm run test
-```
-
----
-
-##  Future Enhancements
-
-1. **Advanced NLP**: Implement transformer-based models (BERT) for better accuracy
-2. **Real-time Notifications**: WebSocket for live feedback updates
-3. **Multi-language Support**: Extend categorization to multiple languages
-4. **Sentiment Trending**: Track sentiment changes over time
-5. **Auto-response System**: Suggest responses based on category
-6. **User Roles**: Admin, analyst, viewer permissions
-7. **Export Reports**: PDF/CSV export functionality
-8. **Integration APIs**: Slack, Teams, email notifications
+You can also re-run the NLP on any existing entry using the 🔄 button in the dashboard, or by calling `POST /feedbacks/{id}/categorize` directly.
