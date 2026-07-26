@@ -1,8 +1,5 @@
 # Customer Feedback Intelligence Dashboard
 
-Built by: [Your Name]
-Old Airport Munteha Building, 2nd Floor, Addis Ababa
-
 ---
 
 I built this because managing customer feedback across email, chat, surveys, phone calls, and social media is genuinely painful. Messages pile up, nobody agrees on what counts as a bug versus a complaint, and important patterns get buried. This project solves that by pulling everything into one place and letting a small NLP engine do the sorting automatically.
